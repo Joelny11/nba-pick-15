@@ -1,116 +1,185 @@
-<!DOCTYPE html>
+from pathlib import Path
+import zipfile
+
+base = Path("/mnt/data/NBA_Pick_15_V2")
+base.mkdir(parents=True, exist_ok=True)
+
+html = """<!doctype html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NBA Pick 15</title>
+<title>NBA Pick 15 V2</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--navy:#071a33;--blue:#174ea6;--orange:#f58426;--bg:#f4f6fa;--white:#fff;--muted:#687386;--green:#16834b}
-*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:#172033}
-header{background:linear-gradient(135deg,var(--navy),#123e78);color:white;padding:18px 20px;position:sticky;top:0;z-index:10}
-.header{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:15px}
-.logo{font-weight:900;font-size:22px}.logo span{color:#ff9a3d}
-button{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer}
-.primary{background:var(--orange);color:white}.secondary{background:#e9eef7;color:var(--navy)}
-main{max-width:1100px;margin:24px auto;padding:0 16px}.screen{display:none}.screen.active{display:block}
-.card{background:white;border-radius:16px;padding:20px;box-shadow:0 5px 22px #0b1b3312;margin-bottom:18px}
-h1{font-size:34px;margin:8px 0}h2{margin:0 0 12px}.sub{color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-input,select{width:100%;padding:12px;border:1px solid #d7dce5;border-radius:10px;margin:6px 0 12px;font-size:15px}
-.actions{display:flex;gap:10px;flex-wrap:wrap}.pill{display:inline-block;background:#edf3ff;color:var(--blue);padding:6px 10px;border-radius:99px;font-size:13px;font-weight:700}
-.teamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.team{border:2px solid #e2e6ee;background:white;border-radius:13px;padding:12px;text-align:left;display:flex;align-items:center;gap:10px;min-height:74px}
-.team.selected{border-color:var(--orange);background:#fff6ed}.team .abbr{font-weight:900;color:var(--blue);width:34px}.team small{display:block;color:var(--muted)}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid #edf0f5}th{font-size:13px;color:var(--muted)}
-.rank1{font-weight:900}.right{text-align:right}.notice{padding:12px;border-radius:10px;background:#fff8e9;margin:10px 0}.ok{background:#eaf8f0;color:#12633b}
-.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.nav button.active{background:var(--navy);color:#fff}
-footer{text-align:center;color:var(--muted);padding:30px}
-@media(max-width:600px){h1{font-size:27px}.teamgrid{grid-template-columns:repeat(2,1fr)}}
+body{font-family:Arial,sans-serif;background:#f4f6f9;margin:0;color:#172033}
+header{background:#111827;color:#fff;text-align:center;padding:22px}
+main{max-width:1050px;margin:20px auto;padding:0 14px}
+.card{background:#fff;border:1px solid #ddd;border-radius:15px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,button{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #ccc;font-size:15px}
+button{background:#0b63ce;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#e5e7eb;color:#111}
+.team{background:#fff;color:#172033;border:2px solid #e5e7eb;min-height:70px}
+.team.selected{border-color:#0b63ce;background:#eaf3ff}
+small{display:block;color:#687386;margin-top:5px}
+.notice{padding:11px;background:#eef6ff;border-radius:9px;margin:10px 0}
+.error{background:#fff0f0;color:#b42318}.success{background:#effaf2;color:#087a35}
+.hidden{display:none!important}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{width:auto}.active{background:#111827!important}
+.badge{display:inline-block;padding:5px 9px;background:#eef2ff;border-radius:20px;margin:2px;font-size:12px}
+table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #e5e7eb;text-align:left}
+.me{background:#eef6ff}.score{font-size:23px;font-weight:bold}
+.actions{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.muted{color:#687386}
+@media(max-width:650px){.row{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header><div class="header"><div class="logo">🏀 NBA <span>PICK 15</span></div><div id="userBadge"></div></div></header>
+<header><h1>🏀 NBA PICK 15</h1><p>Elige 15 equipos y compite con tus amigos</p></header>
 <main>
-<section id="welcome" class="screen active">
-<div class="card">
-<h1>Tu temporada. Tus 15 equipos.</h1>
-<p class="sub">Compite con tus amigos durante toda la temporada NBA. Cada victoria de tus equipos suma 1 punto.</p>
-<div class="grid">
-<div><label>Tu nombre</label><input id="nameInput" placeholder="Ej. Joelny"></div>
-<div><label>Código de sala</label><input id="roomInput" placeholder="Ej. NBA2026"></div>
+
+<section id="auth" class="card">
+<h2>Entrar</h2><div id="authMsg" class="notice hidden"></div>
+<div class="row">
+<div><h3>Crear cuenta</h3>
+<input id="regName" placeholder="Tu nombre"><br><br>
+<input id="regEmail" type="email" placeholder="Correo"><br><br>
+<input id="regPass" type="password" placeholder="Contraseña (mín. 6)"><br><br>
+<button onclick="register()">Crear cuenta</button></div>
+<div><h3>Iniciar sesión</h3>
+<input id="loginEmail" type="email" placeholder="Correo"><br><br>
+<input id="loginPass" type="password" placeholder="Contraseña"><br><br>
+<button onclick="login()">Entrar</button></div>
+</div></section>
+
+<section id="home" class="card hidden">
+<div class="actions"><h2>Hola, <span id="userName"></span> 👋</h2><button class="secondary" onclick="logout()">Cerrar sesión</button></div>
+<div id="homeMsg" class="notice hidden"></div>
+<div class="row">
+<div class="card"><h3>Crear sala</h3><input id="roomName" placeholder="Ej.: Amigos NBA 2026"><br><br><button onclick="createRoom()">Crear sala</button></div>
+<div class="card"><h3>Entrar a una sala</h3><input id="roomCode" maxlength="6" placeholder="Código"><br><br><button onclick="joinRoom()">Entrar</button></div>
+</div></section>
+
+<section id="app" class="hidden">
+<div class="card"><div class="actions"><div><h2 id="roomTitle"></h2><span class="badge">Código: <b id="roomCodeShow"></b></span><span class="badge" id="playersBadge"></span></div><button class="secondary" onclick="leaveRoom()">Salir</button></div><div id="appMsg" class="notice hidden"></div></div>
+<div class="tabs">
+<button class="active" onclick="tab('ranking',this)">🏆 Ranking</button>
+<button onclick="tab('picks',this)">🏀 Mis equipos</button>
+<button onclick="tab('rules',this)">📋 Reglas</button>
+<button id="adminButton" class="hidden" onclick="tab('admin',this)">⚙️ Creador</button>
 </div>
-<div class="actions"><button class="primary" onclick="enterRoom()">Entrar / Crear sala</button></div>
-<p class="sub" style="margin-top:12px">Esta versión funciona directamente en tu navegador y guarda tus datos en este dispositivo.</p>
-</div>
+
+<div id="rankingTab" class="card"><h2>Ranking</h2><p class="muted">1 victoria de un equipo elegido = 1 punto.</p><div id="ranking"></div></div>
+<div id="picksTab" class="card hidden"><h2>Mis 15 equipos</h2><p>Seleccionados: <b><span id="count">0</span>/15</b></p><div id="teams" class="grid"></div><br><button onclick="savePicks()">💾 Guardar mis 15 equipos</button></div>
+<div id="rulesTab" class="card hidden"><h2>Reglas</h2><ol><li>Cada jugador elige 15 de los 30 equipos.</li><li>Cada victoria suma 1 punto.</li><li>El ranking suma las victorias de los 15 equipos.</li><li>El creador puede actualizar las victorias manualmente mientras conectamos los resultados automáticos.</li></ol></div>
+<div id="adminTab" class="card hidden"><h2>Panel del creador</h2><p class="muted">Prueba aquí las victorias. La actualización requiere la política SQL indicada abajo.</p><div id="wins"></div></div>
 </section>
-
-<section id="app" class="screen">
-<div class="nav">
-<button onclick="showTab('dashboard')" id="n-dashboard">🏆 Ranking</button>
-<button onclick="showTab('teams')" id="n-teams">🏀 Mis equipos</button>
-<button onclick="showTab('rules')" id="n-rules">📋 Reglas</button>
-<button class="secondary" onclick="logout()">Salir</button>
-</div>
-
-<div id="dashboard" class="tab">
-<div class="card">
-<h2 id="roomTitle">Sala</h2><span class="pill" id="roomCode"></span>
-<p class="sub">Puntuación: 1 punto por cada victoria de los equipos seleccionados.</p>
-</div>
-<div class="card"><h2>🏆 Ranking de participantes</h2><div id="ranking"></div></div>
-<div class="card"><h2>📈 Mi puntuación</h2><div id="myScore"></div></div>
-</div>
-
-<div id="teams" class="tab" style="display:none">
-<div class="card">
-<h2>Selecciona tus 15 equipos</h2>
-<p class="sub">Seleccionados: <b id="count">0</b> / 15</p>
-<div class="teamgrid" id="teamGrid"></div>
-<div class="actions" style="margin-top:16px"><button class="primary" onclick="saveTeams()">Guardar selección</button></div>
-<div id="teamMsg"></div>
-</div>
-</div>
-
-<div id="rules" class="tab" style="display:none">
-<div class="card"><h2>📋 Reglas</h2>
-<ul><li>Cada participante escoge exactamente 15 de los 30 equipos.</li><li>Cada victoria de un equipo seleccionado vale 1 punto.</li><li>El total del participante es la suma de las victorias de sus 15 equipos.</li><li>El ranking se ordena por puntos acumulados.</li><li>En esta versión de prueba puedes introducir victorias manualmente desde el panel de administrador local.</li></ul>
-</div>
-<div class="card"><h2>⚙️ Simulador de resultados</h2><p class="sub">Úsalo para probar cómo cambia el ranking antes de conectar una fuente NBA en vivo.</p><div id="adminTeams"></div></div>
-</div>
-</section>
-</main><footer>NBA Pick 15 · Prototipo funcional</footer>
+</main>
 
 <script>
-const TEAMS=[
-["ATL","Atlanta Hawks"],["BOS","Boston Celtics"],["BKN","Brooklyn Nets"],["CHA","Charlotte Hornets"],["CHI","Chicago Bulls"],["CLE","Cleveland Cavaliers"],["DAL","Dallas Mavericks"],["DEN","Denver Nuggets"],["DET","Detroit Pistons"],["GSW","Golden State Warriors"],["HOU","Houston Rockets"],["IND","Indiana Pacers"],["LAC","LA Clippers"],["LAL","Los Angeles Lakers"],["MEM","Memphis Grizzlies"],["MIA","Miami Heat"],["MIL","Milwaukee Bucks"],["MIN","Minnesota Timberwolves"],["NOP","New Orleans Pelicans"],["NYK","New York Knicks"],["OKC","Oklahoma City Thunder"],["ORL","Orlando Magic"],["PHI","Philadelphia 76ers"],["PHX","Phoenix Suns"],["POR","Portland Trail Blazers"],["SAC","Sacramento Kings"],["SAS","San Antonio Spurs"],["TOR","Toronto Raptors"],["UTA","Utah Jazz"],["WAS","Washington Wizards"]
-];
-let state=JSON.parse(localStorage.getItem("nbaPick15")||"null")||{rooms:{},user:null,room:null};
-let room, user;
-function save(){localStorage.setItem("nbaPick15",JSON.stringify(state))}
-function enterRoom(){
- const name=document.getElementById("nameInput").value.trim();
- const code=(document.getElementById("roomInput").value.trim()||"NBA2026").toUpperCase();
- if(!name){alert("Escribe tu nombre.");return}
- if(!state.rooms[code]) state.rooms[code]={name:"NBA Pick 15 - Amigos",players:{},wins:Object.fromEntries(TEAMS.map(t=>[t[0],0]))};
- if(!state.rooms[code].players[name]) state.rooms[code].players[name]={teams:[]};
- state.user=name;state.room=code;save();loadApp();
+const URL="https://pyosrgdriiuedkhsided.supabase.co";
+const KEY="sb_publishable_TDHhluWSBlzw8KCkDSYP7A_qv0RcAbr";
+const db=supabase.createClient(URL,KEY);
+let user=null,profile=null,room=null,teams=[],players=[],picks=[],wins={},selected=new Set(),channel=null;
+const $=x=>document.getElementById(x);
+function notice(id,t,c="notice"){let e=$(id);e.textContent=t;e.className="notice "+c}
+function hide(id){$(id).className="notice hidden"}
+async function init(){
+ let {data:{session}}=await db.auth.getSession();
+ if(session){user=session.user;await profileLoad();home()}else auth();
+ db.auth.onAuthStateChange(async(e,s)=>{if(s){user=s.user;await profileLoad();if(!room)home()}else{user=null;room=null;auth()}});
 }
-function loadApp(){user=state.user;room=state.rooms[state.room];document.getElementById("welcome").classList.remove("active");document.getElementById("app").classList.add("active");document.getElementById("userBadge").textContent="👤 "+user;document.getElementById("roomTitle").textContent=room.name;document.getElementById("roomCode").textContent="Código: "+state.room;renderTeams();renderAll();showTab("dashboard")}
-function renderTeams(){let selected=room.players[user].teams;document.getElementById("count").textContent=selected.length;document.getElementById("teamGrid").innerHTML=TEAMS.map(t=>`<button class="team ${selected.includes(t[0])?'selected':''}" onclick="toggleTeam('${t[0]}')"><span class="abbr">${t[0]}</span><span>${t[1]}<small>${room.wins[t[0]]||0} victorias</small></span></button>`).join("")}
-function toggleTeam(id){let a=room.players[user].teams,i=a.indexOf(id);if(i>=0)a.splice(i,1);else{if(a.length>=15){alert("Ya tienes 15 equipos.");return}a.push(id)}save();renderTeams()}
-function saveTeams(){if(room.players[user].teams.length!==15){document.getElementById("teamMsg").innerHTML='<div class="notice">Debes seleccionar exactamente 15 equipos.</div>';return}save();document.getElementById("teamMsg").innerHTML='<div class="notice ok">✓ Selección guardada correctamente.</div>';renderAll()}
-function score(p){return p.teams.reduce((s,t)=>s+(room.wins[t]||0),0)}
-function renderAll(){
- let players=Object.entries(room.players).map(([n,p])=>({n,p,s:score(p)})).sort((a,b)=>b.s-a.s);
- document.getElementById("ranking").innerHTML=`<table><tr><th>#</th><th>Participante</th><th>Equipos</th><th class="right">Puntos</th></tr>${players.map((x,i)=>`<tr class="${x.n===user?'rank1':''}"><td>${i+1}</td><td>${i==0?'🥇 ':i==1?'🥈 ':i==2?'🥉 ':''}${x.n}${x.n===user?' (Tú)':''}</td><td>${x.p.teams.length}/15</td><td class="right">${x.s}</td></tr>`).join("")}</table>`;
- let me=room.players[user];document.getElementById("myScore").innerHTML=`<h1>${score(me)} pts</h1><p class="sub">${me.teams.length}/15 equipos seleccionados</p>`;
- renderAdmin();
+function auth(){$("auth").classList.remove("hidden");$("home").classList.add("hidden");$("app").classList.add("hidden")}
+function home(){$("auth").classList.add("hidden");$("home").classList.remove("hidden");$("app").classList.add("hidden");$("userName").textContent=profile?.username||user.email.split("@")[0]}
+async function profileLoad(){let r=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();profile=r.data}
+async function register(){
+ hide("authMsg");let n=$("regName").value.trim(),e=$("regEmail").value.trim(),p=$("regPass").value;
+ if(!n||!e||p.length<6)return notice("authMsg","Completa los datos. La contraseña debe tener mínimo 6 caracteres.","error");
+ let r=await db.auth.signUp({email:e,password:p});
+ if(r.error)return notice("authMsg",r.error.message,"error");
+ if(r.data.user)await db.from("profiles").upsert({id:r.data.user.id,username:n});
+ notice("authMsg","Cuenta creada. Si Supabase pide confirmar el correo, revísalo y luego inicia sesión.","success")
 }
-function renderAdmin(){
-document.getElementById("adminTeams").innerHTML=TEAMS.map(t=>`<div style="display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center;margin:7px 0"><span>${t[0]} — ${t[1]}</span><input type="number" min="0" value="${room.wins[t[0]]||0}" onchange="setWins('${t[0]}',this.value)"></div>`).join("");
+async function login(){hide("authMsg");let r=await db.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPass").value});if(r.error)notice("authMsg",r.error.message,"error")}
+async function logout(){await db.auth.signOut()}
+async function loadTeams(){let r=await db.from("teams").select("*").order("name");teams=r.data||[]}
+function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+async function createRoom(){
+ hide("homeMsg");let r=await db.from("rooms").insert({code:code(),name:$("roomName").value.trim()||"NBA Pick 15",created_by:user.id}).select().single();
+ if(r.error)return notice("homeMsg",r.error.message,"error");
+ let rows=teams.map(t=>({room_id:r.data.id,team_id:t.id,wins:0}));
+ let w=await db.from("team_wins").insert(rows);
+ if(w.error){await db.from("rooms").delete().eq("id",r.data.id);return notice("homeMsg","Falta permitir INSERT en team_wins para el creador.","error")}
+ await db.from("room_players").upsert({room_id:r.data.id,player_id:user.id});
+ enter(r.data)
 }
-function setWins(id,v){room.wins[id]=Math.max(0,parseInt(v)||0);save();renderTeams();renderAll()}
-function showTab(id){document.querySelectorAll(".tab").forEach(x=>x.style.display="none");document.getElementById(id).style.display="block";document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));let b=document.getElementById("n-"+id);if(b)b.classList.add("active")}
-function logout(){state.user=null;state.room=null;save();location.reload()}
+async function joinRoom(){
+ hide("homeMsg");let c=$("roomCode").value.trim().toUpperCase();
+ let r=await db.from("rooms").select("*").eq("code",c).maybeSingle();
+ if(!r.data)return notice("homeMsg","Sala no encontrada.","error");
+ let j=await db.from("room_players").upsert({room_id:r.data.id,player_id:user.id});
+ if(j.error)return notice("homeMsg",j.error.message,"error");enter(r.data)
+}
+async function enter(r){room=r;await loadRoom();$("auth").classList.add("hidden");$("home").classList.add("hidden");$("app").classList.remove("hidden");$("roomTitle").textContent=r.name;$("roomCodeShow").textContent=r.code;$("adminButton").classList.toggle("hidden",r.created_by!==user.id);subscribe()}
+async function loadRoom(){
+ let [a,b,c]=await Promise.all([
+  db.from("room_players").select("player_id").eq("room_id",room.id),
+  db.from("picks").select("*").eq("room_id",room.id),
+  db.from("team_wins").select("*").eq("room_id",room.id)]);
+ players=(a.data||[]).map(x=>x.player_id);picks=b.data||[];wins={};(c.data||[]).forEach(x=>wins[x.team_id]=x.wins||0);
+ selected=new Set(picks.filter(x=>x.player_id===user.id).map(x=>x.team_id));
+ $("count").textContent=selected.size;$("playersBadge").textContent=players.length+" jugadores";
+ renderTeams();ranking();admin()
+}
+function renderTeams(){$("teams").innerHTML=teams.map(t=>`<button class="team ${selected.has(t.id)?"selected":""}" onclick="toggle('${t.id}')"><b>${t.name}</b><small>${t.abbreviation} · ${wins[t.id]||0} victorias</small></button>`).join("")}
+function toggle(id){if(selected.has(id))selected.delete(id);else{if(selected.size>=15)return notice("appMsg","Ya tienes 15 equipos.","error");selected.add(id)}$("count").textContent=selected.size;renderTeams()}
+async function savePicks(){
+ if(selected.size!==15)return notice("appMsg","Debes seleccionar exactamente 15 equipos.","error");
+ let d=await db.from("picks").delete().eq("room_id",room.id).eq("player_id",user.id);if(d.error)return notice("appMsg",d.error.message,"error");
+ let r=await db.from("picks").insert([...selected].map(t=>({room_id:room.id,player_id:user.id,team_id:t})));
+ if(r.error)return notice("appMsg",r.error.message,"error");await loadRoom();notice("appMsg","¡Tus 15 equipos fueron guardados!","success");tab("ranking",document.querySelector(".tabs button"))
+}
+function ranking(){
+ let scores={};players.forEach(p=>scores[p]=0);picks.forEach(p=>scores[p.player_id]=(scores[p.player_id]||0)+(wins[p.team_id]||0));
+ let arr=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+ $("ranking").innerHTML=arr.length?`<table><tr><th>#</th><th>Jugador</th><th>Puntos</th><th>Equipos</th></tr>${arr.map((x,i)=>`<tr class="${x[0]===user.id?"me":""}"><td>${i+1}</td><td>${x[0]===user.id?(profile?.username||"Tú")+" (tú)":"Jugador"}</td><td class="score">${x[1]}</td><td>${picks.filter(p=>p.player_id===x[0]).length}/15</td></tr>`).join("")}</table>`:"<p>No hay jugadores todavía.</p>"
+}
+function admin(){
+ if(room.created_by!==user.id)return;
+ $("wins").innerHTML="<table>"+teams.map(t=>`<tr><td>${t.name}</td><td><input id="w${t.id}" type="number" min="0" value="${wins[t.id]||0}"></td><td><button onclick="setWin('${t.id}')">Guardar</button></td></tr>`).join("")+"</table>"
+}
+async function setWin(id){
+ let v=Math.max(0,parseInt($("w"+id).value||0));let r=await db.from("team_wins").update({wins:v,updated_at:new Date().toISOString()}).eq("room_id",room.id).eq("team_id",id);
+ if(r.error)return notice("appMsg","No se pudo actualizar. Ejecuta la política UPDATE para team_wins.","error");await loadRoom();notice("appMsg","Victoria actualizada.","success")
+}
+function tab(n,b){["ranking","picks","rules","admin"].forEach(x=>$(x+"Tab").classList.add("hidden"));$(n+"Tab").classList.remove("hidden");document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));if(b)b.classList.add("active")}
+function subscribe(){
+ if(channel)db.removeChannel(channel);
+ channel=db.channel("room-"+room.id).on("postgres_changes",{event:"*",schema:"public",table:"picks",filter:"room_id=eq."+room.id},loadRoom).on("postgres_changes",{event:"*",schema:"public",table:"team_wins",filter:"room_id=eq."+room.id},loadRoom).on("postgres_changes",{event:"*",schema:"public",table:"room_players",filter:"room_id=eq."+room.id},loadRoom).subscribe()
+}
+async function leaveRoom(){if(channel)await db.removeChannel(channel);room=null;home()}
+(async()=>{await loadTeams();await init()})();
 </script>
-</body></html>
+</body>
+</html>"""
+
+(base/"index.html").write_text(html,encoding="utf-8")
+(base/"README.txt").write_text(
+"""NBA Pick 15 V2
+- Supabase Auth
+- Salas por código
+- Selección de 15 equipos
+- Ranking compartido
+- Realtime para picks, jugadores y victorias
+- Panel del creador
+
+Antes de probar el panel del creador, ejecuta en Supabase las políticas INSERT y UPDATE de team_wins que te indiqué en el chat.
+""",encoding="utf-8")
+
+zip_path=Path("/mnt/data/NBA_Pick_15_V2.zip")
+with zipfile.ZipFile(zip_path,"w",zipfile.ZIP_DEFLATED) as z:
+    for p in base.iterdir(): z.write(p,p.name)
+
+print(f"Creado: {zip_path}")
